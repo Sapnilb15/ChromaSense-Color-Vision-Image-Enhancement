@@ -1,0 +1,40 @@
+flowchart TB
+  subgraph ring4 ["Frameworks and drivers"]
+    direction TB
+    ui["Web UI<br/>Jinja2 pages, plain JS and CSS"]
+    fw["FastAPI, Uvicorn<br/>filesystem on a Docker volume"]
+    main["Server Main<br/>settings, wiring, purge task"]
+    subgraph ring3 ["Interface adapters"]
+      direction TB
+      api["Web API<br/>routers, Pydantic schemas, session cookie"]
+      store["Storage Adapter<br/>FilesystemSessionImageStore"]
+      subgraph ring2 ["Use cases: Application Core"]
+        direction TB
+        uc["ProcessUpload, EnhanceImage, RenderView,<br/>ExportImage, EndSession, PurgeIdleSessions"]
+        ports["Ports: SessionImageStore, Clock<br/>Policy: outcome_for"]
+        subgraph ring1 ["Entities: Color Engine"]
+          direction TB
+          rules["Color rules<br/>simulate, ciede2000, color spaces, encode_png"]
+          filters["Pipeline filters 1 to 5<br/>decode, palette, confusion, enhance, separation"]
+        end
+      end
+    end
+  end
+  ui -->|"HTTP"| api
+  fw -.-> api
+  main -->|"constructs"| api
+  main -->|"constructs"| store
+  main -->|"constructs"| uc
+  api -->|"calls"| uc
+  store -.->|"implements"| ports
+  uc -->|"calls"| filters
+  filters --> rules
+
+  classDef r4 fill:#e8eef7,stroke:#3b5b8c,color:#111
+  classDef r3 fill:#e6f2ea,stroke:#2f6b45,color:#111
+  classDef r2 fill:#fdf1dc,stroke:#8a5a00,color:#111
+  classDef r1 fill:#f9e3e3,stroke:#8c2f2f,color:#111
+  class ring4 r4
+  class ring3 r3
+  class ring2 r2
+  class ring1 r1
