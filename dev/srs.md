@@ -106,6 +106,12 @@ ChromaSense is a new, self-contained product. It runs on a development server on
 - Maintainability: documented code and a standard documentation set (SRS-NFR-008)
 - Usability: an intent-driven browser suite that passes before each user-testing session (SRS-FR-012)
 
+## Optional: Development method
+
+- Design: Clean Architecture (Robert C. Martin), with Pipe and Filter for the image pipeline. Source dependencies point inward, and import-linter enforces this in CI. See `dev/architecture.md` and `docs/diagrams/clean-architecture.mmd`.
+- Testing: data tests against published reference data and fixture files, pipeline (interface) tests of each filter, use case, port, and endpoint in isolation, and acceptance tests against the `must` rows. See `docs/testing.md`.
+- Version control: git on GitHub, one branch per piece of work, one commit per task, and a merge to `main` only after the CI checks pass. Each SRS revision gets a tagged release. See `docs/version-control.md`.
+
 ## Optional: Acceptance plan
 
 From Section 6 of the source document.

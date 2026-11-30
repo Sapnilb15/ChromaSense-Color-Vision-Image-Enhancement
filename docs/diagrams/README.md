@@ -31,6 +31,21 @@ Everything except the Web UI runs in one Docker container.
 
 Source: [containers.mmd](containers.mmd)
 
+## Clean Architecture rings
+
+![Clean Architecture diagram: Color Engine at the center, then Application Core, then the Web API and Storage Adapter, then frameworks, Web UI, and Server Main.](clean-architecture.svg)
+
+ChromaSense follows Clean Architecture (Robert C. Martin). Each ring may depend only on rings inside it:
+
+1. **Entities, the center**: the **Color Engine**, with its color rules (simulation, CIEDE2000, color spaces, PNG encoding) and the five pipeline filters. It knows nothing about the web or storage.
+2. **Use cases**: the **Application Core**, with the six use cases, the outcome policy, and the ports (`SessionImageStore`, `Clock`) that outer code must implement.
+3. **Interface adapters**: the **Web API** turns HTTP into use case calls, and the **Storage Adapter** implements the storage port on the filesystem.
+4. **Frameworks and drivers, the outer ring**: FastAPI, Uvicorn, the filesystem, the browser **Web UI**, and **Server Main**, which builds and wires everything.
+
+The Storage Adapter is called at run time by the core, but its source code points inward: it implements a port that the core owns. import-linter checks these rules in CI.
+
+Source: [clean-architecture.mmd](clean-architecture.mmd)
+
 ## Pipeline
 
 ![Pipeline diagram: filters 1 to 5 from upload bytes to the outcome and message.](pipeline.svg)
