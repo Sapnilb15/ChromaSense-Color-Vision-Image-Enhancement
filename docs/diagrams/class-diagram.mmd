@@ -1,0 +1,365 @@
+---
+title: ChromaSense class diagram
+---
+classDiagram
+  direction LR
+
+  namespace ColorEngine_Models {
+    class CvdType {
+      <<enumeration>>
+      PROTAN
+      DEUTAN
+    }
+    class CvdProfile {
+      <<dataclass>>
+      +type: CvdType
+      +severity: float
+    }
+    class InputLimits {
+      <<dataclass>>
+      +max_bytes: int = 10 MiB
+      +max_megapixels: float = 12.0
+    }
+    class DecodeReason {
+      <<enumeration>>
+      UNSUPPORTED_TYPE
+      CORRUPT
+      TOO_LARGE
+      TOO_MANY_PIXELS
+    }
+    class DecodeError {
+      <<exception>>
+      +reason: DecodeReason
+    }
+    class DecodedImage1 {
+      <<dataclass>>
+      +pixels: NDArray~uint8~
+      +width: int
+      +height: int
+      +source_format: str
+    }
+    class Palette2 {
+      <<dataclass>>
+      +colors_rgb: NDArray~uint8~
+      +colors_lab: NDArray~float64~
+      +labels: NDArray~int32~
+      +counts: NDArray~int64~
+    }
+    class ConfusablePair {
+      <<dataclass>>
+      +a: int
+      +b: int
+      +original_distance: float
+      +simulated_distance: float
+    }
+    class ConfusionResult3 {
+      <<dataclass>>
+      +palette: Palette2
+      +profile: CvdProfile
+      +threshold: float
+      +pairs: tuple~ConfusablePair~
+      +groups: tuple~tuple~int~~
+      +mask: NDArray~bool~
+    }
+    class EnhancedImage4 {
+      <<dataclass>>
+      +pixels: NDArray~uint8~
+      +palette_lab_after: NDArray~float64~
+      +changed: NDArray~bool~
+    }
+    class PairSeparation {
+      <<dataclass>>
+      +a: int
+      +b: int
+      +before: float
+      +after: float
+      +improved: bool
+    }
+    class SeparationReport5 {
+      <<dataclass>>
+      +pairs: tuple~PairSeparation~
+      +newly_confusable: tuple~tuple~int,int~~
+      +eligible_count: int
+      +improved_count: int
+    }
+  }
+
+  namespace ColorEngine_Pipeline {
+    class Filter1Decode {
+      <<module>>
+      +decode_1(data: bytes, limits: InputLimits) DecodedImage1
+    }
+    class Filter2Palette {
+      <<module>>
+      +extract_palette_2(pixels, color_count: int) Palette2
+    }
+    class Filter3Confusion {
+      <<module>>
+      +detect_confusion_3(pixels, palette, profile, threshold) ConfusionResult3
+    }
+    class Filter4Enhance {
+      <<module>>
+      +enhance_4(pixels, confusion: ConfusionResult3) EnhancedImage4
+    }
+    class Filter5Separation {
+      <<module>>
+      +check_separation_5(confusion, enhanced, profile, threshold) SeparationReport5
+    }
+    class Rules {
+      <<module>>
+      +simulate(pixels, profile: CvdProfile) NDArray
+      +machado_matrix(cvd_type, severity) NDArray
+      +ciede2000(lab_a, lab_b) NDArray
+      +rgb_to_lab(pixels) NDArray
+      +lab_to_rgb(lab) NDArray
+      +encode_png(pixels) bytes
+    }
+  }
+
+  namespace Core {
+    class UploadRejection {
+      <<enumeration>>
+      UNSUPPORTED_TYPE
+      CORRUPT
+      TOO_LARGE
+      TOO_MANY_PIXELS
+    }
+    class Outcome {
+      <<enumeration>>
+      ENHANCED
+      NO_CONFUSABLE_PAIRS
+      NOT_IMPROVED
+    }
+    class View {
+      <<enumeration>>
+      ORIGINAL
+      ENHANCED
+    }
+    class SessionImage {
+      <<dataclass>>
+      +image_id: str
+      +pixels: NDArray~uint8~
+      +width: int
+      +height: int
+      +source_format: str
+      +uploaded_at: datetime
+    }
+    class ProcessingSettings {
+      <<dataclass>>
+      +threshold: float = 10.0
+      +color_count: int = 12
+      +input_limits: InputLimits
+    }
+    class PairOutcome {
+      <<dataclass>>
+      +color_a_hex: str
+      +color_b_hex: str
+      +before: float
+      +after: float
+      +improved: bool
+    }
+    class EnhancementResult {
+      <<dataclass>>
+      +image_id: str
+      +profile: CvdProfile
+      +outcome: Outcome
+      +message: str
+      +palette: Palette2
+      +mask: NDArray~bool~
+      +enhanced_pixels: NDArray~uint8~ | None
+      +pairs: tuple~PairOutcome~
+      +eligible_count: int
+      +improved_count: int
+      +newly_confusable_count: int
+    }
+    class UploadRejected {
+      <<exception>>
+      +reason: UploadRejection
+      +message: str
+    }
+    class NoImageInSession {
+      <<exception>>
+      +message: str
+    }
+    class SessionImageStore {
+      <<interface>>
+      +save_original(session_id, image: SessionImage) None
+      +load_original(session_id) SessionImage | None
+      +save_result(session_id, result: EnhancementResult) None
+      +load_result(session_id) EnhancementResult | None
+      +delete_session(session_id) None
+      +idle_sessions(before: datetime) list~str~
+      +touch(session_id, now: datetime) None
+    }
+    class Clock {
+      <<interface>>
+      +now() datetime
+    }
+    class OutcomePolicy {
+      <<module>>
+      +outcome_for(report: SeparationReport5) Outcome
+      +message_for(outcome, report, profile) str
+    }
+  }
+
+  namespace UseCases {
+    class ProcessUpload {
+      -_store: SessionImageStore
+      -_clock: Clock
+      -_settings: ProcessingSettings
+      +execute(ProcessUploadRequest) ProcessUploadResponse
+    }
+    class EnhanceImage {
+      -_store: SessionImageStore
+      -_clock: Clock
+      -_settings: ProcessingSettings
+      +execute(EnhanceImageRequest) EnhanceImageResponse
+    }
+    class RenderView {
+      -_store: SessionImageStore
+      -_clock: Clock
+      +execute(RenderViewRequest) RenderViewResponse
+    }
+    class ExportImage {
+      -_store: SessionImageStore
+      -_clock: Clock
+      +execute(ExportImageRequest) ExportImageResponse
+    }
+    class EndSession {
+      -_store: SessionImageStore
+      +execute(EndSessionRequest) None
+    }
+    class PurgeIdleSessions {
+      -_store: SessionImageStore
+      -_clock: Clock
+      -_idle_minutes: float
+      +execute(PurgeIdleSessionsRequest) PurgeIdleSessionsResponse
+    }
+  }
+
+  namespace Adapters {
+    class FilesystemSessionImageStore {
+      -_root: Path
+      +save_original(session_id, image) None
+      +load_original(session_id) SessionImage | None
+      +save_result(session_id, result) None
+      +load_result(session_id) EnhancementResult | None
+      +delete_session(session_id) None
+      +idle_sessions(before) list~str~
+      +touch(session_id, now) None
+      -_folder(session_id, create) Path
+    }
+    class SystemClock {
+      +now() datetime
+    }
+    class Settings {
+      <<dataclass>>
+      +data_dir: str = "/data"
+      +confusion_threshold: float = 10.0
+      +palette_colors: int = 12
+      +idle_minutes: float = 30.0
+      +from_env(env)$ Settings
+    }
+    class UseCases_Bundle {
+      <<dataclass>>
+      +process_upload
+      +enhance_image
+      +render_view
+      +export_image
+      +end_session
+    }
+    class EnhanceRequestBody {
+      <<pydantic>>
+      +type: protan | deutan
+      +severity: float [0, 1]
+    }
+    class EnhanceResponseBody {
+      <<pydantic>>
+      +outcome: str
+      +message: str
+      +eligible_count: int
+      +improved_count: int
+      +pairs: list~PairBody~
+    }
+    class PairBody {
+      <<pydantic>>
+      +color_a_hex: str
+      +color_b_hex: str
+      +before: float
+      +after: float
+      +improved: bool
+    }
+  }
+
+  %% Color Engine model relationships
+  CvdProfile --> CvdType
+  DecodeError --> DecodeReason
+  ConfusionResult3 *-- Palette2
+  ConfusionResult3 *-- CvdProfile
+  ConfusionResult3 *-- "0..*" ConfusablePair
+  SeparationReport5 *-- "0..*" PairSeparation
+
+  %% Pipeline data flow
+  Filter1Decode ..> InputLimits
+  Filter1Decode ..> DecodedImage1 : creates
+  Filter1Decode ..> DecodeError : raises
+  Filter2Palette ..> Palette2 : creates
+  Filter3Confusion ..> ConfusionResult3 : creates
+  Filter4Enhance ..> EnhancedImage4 : creates
+  Filter5Separation ..> SeparationReport5 : creates
+  Filter3Confusion ..> Rules
+  Filter4Enhance ..> Rules
+  Filter5Separation ..> Rules
+
+  %% Core relationships
+  ProcessingSettings *-- InputLimits
+  EnhancementResult *-- "0..*" PairOutcome
+  EnhancementResult --> Outcome
+  EnhancementResult --> CvdProfile
+  EnhancementResult --> Palette2
+  UploadRejected --> UploadRejection
+  OutcomePolicy ..> SeparationReport5
+  OutcomePolicy ..> Outcome
+
+  %% Use cases
+  ProcessUpload --> SessionImageStore
+  ProcessUpload --> Clock
+  ProcessUpload --> ProcessingSettings
+  ProcessUpload ..> Filter1Decode
+  ProcessUpload ..> SessionImage : creates
+  ProcessUpload ..> UploadRejected : raises
+
+  EnhanceImage --> SessionImageStore
+  EnhanceImage --> Clock
+  EnhanceImage --> ProcessingSettings
+  EnhanceImage ..> Filter2Palette
+  EnhanceImage ..> Filter3Confusion
+  EnhanceImage ..> Filter4Enhance
+  EnhanceImage ..> Filter5Separation
+  EnhanceImage ..> OutcomePolicy
+  EnhanceImage ..> EnhancementResult : creates
+  EnhanceImage ..> NoImageInSession : raises
+
+  RenderView --> SessionImageStore
+  RenderView --> Clock
+  RenderView ..> View
+  ExportImage --> SessionImageStore
+  ExportImage --> Clock
+  EndSession --> SessionImageStore
+  PurgeIdleSessions --> SessionImageStore
+  PurgeIdleSessions --> Clock
+
+  %% Adapters implement ports
+  FilesystemSessionImageStore ..|> SessionImageStore
+  SystemClock ..|> Clock
+  SessionImageStore ..> SessionImage
+  SessionImageStore ..> EnhancementResult
+
+  %% Web API
+  UseCases_Bundle o-- ProcessUpload
+  UseCases_Bundle o-- EnhanceImage
+  UseCases_Bundle o-- RenderView
+  UseCases_Bundle o-- ExportImage
+  UseCases_Bundle o-- EndSession
+  EnhanceResponseBody *-- "0..*" PairBody
+  Settings ..> ProcessingSettings : builds
