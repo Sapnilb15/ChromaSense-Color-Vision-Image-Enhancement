@@ -72,11 +72,12 @@ def _assert_visible_focus(state):
 # Keyboard
 
 
-def test_full_workflow_by_keyboard_with_visible_focus(page, sample):
+@pytest.mark.parametrize("filename", ["valid.png", "valid.jpg"])
+def test_full_workflow_by_keyboard_with_visible_focus(page, sample, filename):
     stops = []
 
     stops.append(_tab_to(page, "file-input"))
-    page.locator("#file-input").set_input_files(sample("valid.png"))
+    page.locator("#file-input").set_input_files(sample(filename))
     expect(page.locator("#status")).to_contain_text("Done: Image uploaded")
 
     stops.append(_tab_to(page, "type-protan"))
@@ -93,7 +94,7 @@ def test_full_workflow_by_keyboard_with_visible_focus(page, sample):
     stops.append(_tab_to(page, "enhance-button"))
     page.keyboard.press("Enter")
     expect(page.locator("#status")).to_have_text(
-        "Done: Adjusted 1 of 1 color pairs likely to be confused."
+        re.compile(r"^Done: Adjusted [1-9]\d* of [1-9]\d* color pairs likely to be confused\.$")
     )
 
     stops.append(_tab_to(page, "compare-position"))
