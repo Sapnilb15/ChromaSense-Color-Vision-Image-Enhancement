@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChromaSense: how we built it</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --ink: #14213D;
+  --ink-soft: #3E4A63;
+  --paper: #F7F6F2;
+  --paper-2: #ECEFF5;
+  --blue: #2457A6;
+  --blue-tint: #CBD8EC;
+  --orange: #A34F06;
+  --orange-bright: #F2A65A;
+  --line: #C3CAD8;
+}
+
+body { font-family: 'Inter', Arial, sans-serif; color: var(--ink); }
+
+section {
+  padding: 128px;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  counter-increment: page;
+}
+section.alt { background: var(--paper-2); }
+section.dark { background: var(--ink); color: var(--paper); }
+
+.eyebrow { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 28px; font-weight: 600; letter-spacing: 2px; color: var(--orange); }
+.dark .eyebrow { color: var(--orange-bright); }
+h1 { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 120px; font-weight: 700; line-height: 1.05; }
+h2 { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 64px; font-weight: 700; line-height: 1.1; color: var(--ink); }
+h3 { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 36px; font-weight: 600; line-height: 1.15; color: var(--ink); }
+.lead { font-size: 36px; line-height: 1.35; color: var(--ink-soft); }
+.dark .lead { color: #C9D3E6; }
+.body { font-size: 28px; line-height: 1.4; color: var(--ink-soft); }
+.small { font-size: 24px; line-height: 1.35; color: var(--ink-soft); }
+.mono { font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 24px; color: var(--blue); }
+.head { display: flex; flex-direction: column; gap: 12px; }
+
+/* cards */
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 32px; }
+.card { background: #FFFFFF; border: 2px solid var(--line); border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 12px; }
+.alt .card { background: var(--paper); }
+.card .tag { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 24px; font-weight: 600; color: var(--orange); letter-spacing: 1px; }
+
+/* pipeline */
+.flow { display: flex; flex-direction: row; align-items: stretch; }
+.step { width: 300px; background: #FFFFFF; border: 2px solid var(--line); border-top: 8px solid var(--blue); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 10px; }
+.step .num { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 56px; font-weight: 700; line-height: 1; color: var(--blue); }
+.joint { width: 41px; display: flex; align-items: center; justify-content: center; }
+.joint x-shape { width: 30px; height: 18px; background: var(--orange); }
+.runs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 32px; }
+.run { border-left: 6px solid var(--orange); padding: 8px 0 8px 24px; display: flex; flex-direction: column; gap: 6px; }
+
+/* architecture */
+.arch { flex-direction: row; gap: 64px; }
+.rings { position: relative; width: 824px; height: 824px; }
+.ring-label { position: absolute; text-align: center; font-size: 24px; line-height: 1.2; color: var(--ink); }
+.ring-label.center { color: var(--paper); }
+.side { width: 776px; display: flex; flex-direction: column; gap: 32px; justify-content: center; }
+.layers { display: flex; flex-direction: column; gap: 20px; }
+.layer { display: flex; flex-direction: row; gap: 20px; align-items: flex-start; }
+.swatch { width: 40px; height: 40px; border-radius: 20px; border: 2px solid var(--ink); }
+
+/* testing */
+.big { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 96px; font-weight: 700; line-height: 1; color: var(--blue); }
+.ci { background: var(--ink); border-radius: 12px; padding: 24px 32px; }
+.ci .small { color: #E4E9F2; }
+
+/* version control */
+.vc { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; }
+.rules { display: flex; flex-direction: column; gap: 24px; }
+.rule { display: flex; flex-direction: column; gap: 4px; padding-left: 24px; border-left: 6px solid var(--blue); }
+.timeline { display: flex; flex-direction: column; }
+.event { display: flex; flex-direction: row; gap: 24px; padding: 14px 0; border-top: 2px solid var(--line); }
+.event .when { width: 130px; font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 24px; color: var(--orange); }
+.event .what { width: 640px; font-size: 26px; line-height: 1.3; color: var(--ink); }
+
+/* cover */
+.cover { justify-content: space-between; }
+.cover-foot { font-size: 28px; color: #C9D3E6; }
+
+.footer { position: absolute; left: 128px; bottom: 56px; width: 1664px; font-size: 24px; color: var(--ink-soft); }
+.footer.right { text-align: right; }
+.footer::after { content: counter(page); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+.step, .card, .event { animation: rise 500ms ease-out both; animation-delay: calc(var(--i, 0) * 90ms); }
+
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #555; }
+h1, h2, h3, p { margin: 0; }
+section { width: 1920px; height: 1080px; position: relative; overflow: hidden; margin: 0 auto 24px; }
+aside { display: none; }
+.step, .card, .event { animation: none; }
+x-shape[kind="arrow-right"] { display: block; clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%, 60% 100%, 60% 70%, 0 70%); }
+@page { size: 1920px 1080px; margin: 0; }
+@media print { html, body { background: none; } section { margin: 0; break-after: page; } }
+
+</style>
+</head>
+<body>
+<section id="cover" class="dark cover" data-transition="fade">
+<p class="eyebrow">TEAM BLINDSPOT · NOVEMBER 2026</p>
+<div class="head">
+<h1>ChromaSense</h1>
+<p class="lead">How we built it: design method, stack and pipeline, testing, and version control</p>
+</div>
+<p class="cover-foot">A web app that makes red–green color pairs easier to tell apart for people with protan or deutan CVD</p>
+<aside>ChromaSense: upload a PNG or JPEG, pick protan or deutan and a severity, compare the enhanced image with the original, and download a PNG. This talk answers the professor’s questions: which design method we used, how we tested, and how we used version control. We start with the stack and the pipeline.</aside>
+</section>
+<section id="stack" class="alt">
+<div class="head">
+<p class="eyebrow">STACK</p>
+<h2>One container, all Python</h2>
+</div>
+<div class="grid3">
+<div class="card" style="--i:0"><p class="tag">RUNTIME</p><h3>Python 3.11</h3><p class="body">Docker Compose and a dev container</p></div>
+<div class="card" style="--i:1"><p class="tag">WEB</p><h3>FastAPI on Uvicorn</h3><p class="body">Jinja2 pages, plain JavaScript and CSS, no build step</p></div>
+<div class="card" style="--i:2"><p class="tag">IMAGING AND COLOR</p><h3>NumPy and Pillow</h3><p class="body">scikit-image for CIEDE2000, scikit-learn for k-means</p></div>
+<div class="card" style="--i:3"><p class="tag">STORAGE</p><h3>Local filesystem</h3><p class="body">A folder per session, deleted at session end</p></div>
+<div class="card" style="--i:4"><p class="tag">QUALITY</p><h3>pytest and Playwright</h3><p class="body">axe for accessibility, Ruff, import-linter</p></div>
+<div class="card" style="--i:5"><p class="tag">CI</p><h3>GitHub Actions</h3><p class="body">Lint, layer rules, and all tests on every PR</p></div>
+</div>
+<aside>Everything except the browser runs in one Docker container on port 9090, reachable on the local network. All pixel work happens on the server in Python; the browser does no color math. No database, no queue, no external services: uploaded images live in a per-session folder that is deleted when the session ends, after 30 idle minutes, or at restart.</aside>
+</section>
+<section id="pipeline">
+<div class="head">
+<p class="eyebrow">PIPELINE</p>
+<h2>Five filters, each taking and returning plain data</h2>
+</div>
+<div class="flow">
+<div class="step" style="--i:0"><p class="num">1</p><h3>Decode</h3><p class="small">Check type, size, pixels; fix orientation; convert to sRGB</p><p class="mono">DecodedImage1</p></div>
+<div class="joint"><x-shape kind="arrow-right"></x-shape></div>
+<div class="step" style="--i:1"><p class="num">2</p><h3>Palette</h3><p class="small">Find the main colors with k-means in CIELAB</p><p class="mono">Palette2</p></div>
+<div class="joint"><x-shape kind="arrow-right"></x-shape></div>
+<div class="step" style="--i:2"><p class="num">3</p><h3>Confusion</h3><p class="small">Flag pairs that look alike under the profile</p><p class="mono">ConfusionResult3</p></div>
+<div class="joint"><x-shape kind="arrow-right"></x-shape></div>
+<div class="step" style="--i:3"><p class="num">4</p><h3>Enhance</h3><p class="small">Move lightness apart, only inside the mask</p><p class="mono">EnhancedImage4</p></div>
+<div class="joint"><x-shape kind="arrow-right"></x-shape></div>
+<div class="step" style="--i:4"><p class="num">5</p><h3>Separation</h3><p class="small">Check the simulated distance grew</p><p class="mono">SeparationReport5</p></div>
+</div>
+<div class="runs">
+<div class="run"><h3>Upload runs 1</h3><p class="small">The original is shown before any profile is applied</p></div>
+<div class="run"><h3>Enhance runs 2 to 5</h3><p class="small">A profile change reuses the stored palette and starts at 3</p></div>
+<div class="run"><h3>Export runs none</h3><p class="small">It encodes the stored enhanced pixels as a PNG</p></div>
+</div>
+<aside>This is Pipe and Filter. No filter calls another; the Application Core use case decides the order. Filter 3 simulates the profile with Machado 2009 and flags a pair when it is at least 10 CIEDE2000 apart in the original but under 10 after simulation. Filter 4 changes only pixels in the mask, so everything else is identical in the exported PNG. In the release 0.5 evaluation, lightness separation removed 94.8 percent of confusable pairs, which is why we chose it over daltonization and hue rotation.</aside>
+</section>
+<section id="architecture" class="alt arch">
+<div class="rings">
+<svg aria-label="Four concentric circles. Outer ring: frameworks, the Web UI and Server Main. Next ring: adapters, the Web API and Storage Adapter. Next ring: use cases, the Application Core. Center: entities, the Color Engine." width="824" height="824" viewBox="0 0 824 824" style="position:absolute; left:0; top:0; width:824px; height:824px;">
+<circle cx="412" cy="412" r="410" fill="#F7F6F2" stroke="#14213D" stroke-width="3"/>
+<circle cx="412" cy="412" r="315" fill="#CBD8EC" stroke="#14213D" stroke-width="3"/>
+<circle cx="412" cy="412" r="220" fill="#9DB6DB" stroke="#14213D" stroke-width="3"/>
+<circle cx="412" cy="412" r="125" fill="#14213D" stroke="#14213D" stroke-width="3"/>
+<path d="M 790 412 L 560 412" stroke="#A34F06" stroke-width="6" fill="none"/>
+<path d="M 572 398 L 548 412 L 572 426 Z" fill="#A34F06"/>
+</svg>
+<p class="ring-label" style="left:222px; top:28px; width:380px;"><b>FRAMEWORKS</b><br>Web UI · Server Main</p>
+<p class="ring-label" style="left:262px; top:116px; width:300px;"><b>ADAPTERS</b><br>Web API · Storage</p>
+<p class="ring-label" style="left:282px; top:210px; width:260px;"><b>USE CASES</b><br>Application Core</p>
+<p class="ring-label center" style="left:302px; top:383px; width:220px;"><b>ENTITIES</b><br>Color Engine</p>
+</div>
+<div class="side">
+<div class="head">
+<p class="eyebrow">DESIGN METHOD</p>
+<h2>Clean Architecture, by Robert C. Martin</h2>
+</div>
+<div class="layers">
+<div class="layer"><div class="swatch" style="background:#14213D"></div><p class="body"><b>Color Engine</b>: color rules and the five filters</p></div>
+<div class="layer"><div class="swatch" style="background:#9DB6DB"></div><p class="body"><b>Application Core</b>: six use cases and the ports they own</p></div>
+<div class="layer"><div class="swatch" style="background:#CBD8EC"></div><p class="body"><b>Adapters</b>: HTTP and filesystem, no business rules</p></div>
+<div class="layer"><div class="swatch" style="background:#F7F6F2"></div><p class="body"><b>Frameworks</b>: FastAPI, browser UI, wiring</p></div>
+</div>
+<p class="small">The orange arrow shows the dependency direction. import-linter fails CI on any outward import.</p>
+</div>
+<aside>We used Clean Architecture from Uncle Bob, with Pipe and Filter inside the Color Engine. The rule is that source dependencies point inward. The Storage Adapter is called at run time by the core, but its code points inward because it implements a port, SessionImageStore, that the core owns. import-linter has four contracts that check this on every pull request. Because the core never imports FastAPI or the filesystem, its tests run with fakes, and the Color Engine tests run in a Docker stage with no web framework installed.</aside>
+</section>
+<section id="testing">
+<div class="head">
+<p class="eyebrow">TESTING</p>
+<h2>187 automated tests in three kinds</h2>
+</div>
+<div class="grid3">
+<div class="card" style="--i:0"><p class="tag">DATA</p><p class="big">36</p><h3>Reference data and bad files</h3><p class="small">Sharma 2005 CIEDE2000 pairs, DaltonLens simulation within 1%, truncated JPEG, renamed text file, 12 MP edge</p></div>
+<div class="card" style="--i:1"><p class="tag">PIPELINE (INTERFACE)</p><p class="big">111</p><h3>Each part alone, at its interface</h3><p class="small">No pixel outside the mask changes, a profile change reuses the palette, a body over 10 MB gets 413</p></div>
+<div class="card" style="--i:2"><p class="tag">ACCEPTANCE</p><p class="big">40</p><h3>The SRS as a user sees it</h3><p class="small">axe accessibility checks, no medical claims, 12 MP in under 30 s, 80% target (held-out set pending)</p></div>
+</div>
+<div class="ci"><p class="small"><b>On every pull request:</b> Ruff lint and docstrings · import-linter layer rules · engine tests with no web framework · portal tests</p></div>
+<aside>Counts are test functions; many are parametrized, so pytest runs more cases. Data testing: the CIEDE2000 code is checked against the Sharma, Wu and Dalal 2005 table, simulation against the DaltonLens Machado reference, and the decoder against fixture files that are wrong in known ways. Pipeline testing is our interface testing: each filter takes and returns plain data, so we test it alone; filter 4 is even tested with a hand-made confusion result, without filters 2 and 3. Acceptance: the browser tests walk the SRS rows. Open items to be honest about: the held-out image set for the 80 percent target is not supplied yet, so that test is skipped; and the intent-suite files from increment 22 still need to be committed. Full list in docs/testing.md.</aside>
+</section>
+<section id="version-control" class="alt">
+<div class="head">
+<p class="eyebrow">VERSION CONTROL</p>
+<h2>Git on GitHub: branch, commit per task, merge when green</h2>
+</div>
+<div class="vc">
+<div class="rules">
+<div class="rule"><h3>A branch for each piece of work</h3><p class="small">refactorForSRS, feature/frontend-redesign, dev</p></div>
+<div class="rule"><h3>A commit for each task</h3><p class="small">Increments 01 to 22 are one commit each, tracked in tracking.md</p></div>
+<div class="rule"><h3>Merge only after tests pass</h3><p class="small">CI passed on both pull requests before they were merged</p></div>
+<div class="rule"><h3>A release for each SRS</h3><p class="small">v0.5 for the first SRS, v1.0 rebuilt for the November SRS</p></div>
+</div>
+<div class="timeline">
+<div class="event" style="--i:0"><p class="when">Nov 18</p><p class="what">Repository created</p></div>
+<div class="event" style="--i:1"><p class="when">Nov 19</p><p class="what">Release v0.5 on the first SRS</p></div>
+<div class="event" style="--i:2"><p class="when">Nov 19</p><p class="what">22 increment commits on refactorForSRS</p></div>
+<div class="event" style="--i:3"><p class="when">Nov 20</p><p class="what">Release v1.0 (pre-release)</p></div>
+<div class="event" style="--i:4"><p class="when">Nov 21</p><p class="what">PR #1 merged, CI green</p></div>
+<div class="event" style="--i:5"><p class="when">Nov 22</p><p class="what">PR #2 frontend redesign merged, CI green</p></div>
+<div class="event" style="--i:6"><p class="when">Nov 24</p><p class="what">SRS revised on main</p></div>
+</div>
+</div>
+<aside>We used git with GitHub. Each piece of work got its own branch, and each task was one commit: on refactorForSRS every implementation increment from the prompts folder is a single commit, and its status is recorded in tracking.md. Work reaches main only through a pull request, and the CI workflow ran lint, layer rules, and every test suite; both pull requests passed before merging. When the SRS changed we tagged a release: v0.5 for the first SRS and v1.0 for the November rebuild. The full git log is in docs/version-control.md.</aside>
+</section>
+
+</body>
+</html>
